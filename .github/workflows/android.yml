@@ -31,6 +31,9 @@ jobs:
           haxelib install hmm --quiet
           haxelib run hmm install --quiet
           haxelib list
+          HXCPP_DIR="$(haxelib libpath hxcpp)"
+          cd "$HXCPP_DIR/tools/hxcpp"
+          haxe compile.hxml
 
       - name: Configure Android
         run: |
