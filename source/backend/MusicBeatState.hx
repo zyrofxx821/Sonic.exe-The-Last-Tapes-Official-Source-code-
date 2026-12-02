@@ -3,6 +3,11 @@ package backend;
 import flixel.FlxState;
 import backend.PsychCamera;
 
+#if mobile
+import flixel.util.FlxDestroyUtil;
+import mobile.flixel.FlxVirtualPad;
+#end
+
 class MusicBeatState extends FlxState
 {
 	private var curSection:Int = 0;
@@ -20,6 +25,40 @@ class MusicBeatState extends FlxState
 	}
 
 	var _psychCameraInitialized:Bool = false;
+
+	#if mobile
+	public var virtualPad:FlxVirtualPad;
+	var camControls:FlxCamera;
+
+	public function addVirtualPad(DPad:FlxDPadMode, Action:FlxActionMode):Void
+	{
+		removeVirtualPad();
+		virtualPad = new FlxVirtualPad(DPad, Action);
+
+		if (camControls == null)
+		{
+			camControls = new FlxCamera();
+			camControls.bgColor.alpha = 0;
+			FlxG.cameras.add(camControls, false);
+		}
+		virtualPad.cameras = [camControls];
+		add(virtualPad);
+	}
+
+	public function removeVirtualPad():Void
+	{
+		if (virtualPad != null)
+		{
+			remove(virtualPad);
+			virtualPad = FlxDestroyUtil.destroy(virtualPad);
+		}
+		if (camControls != null)
+		{
+			FlxG.cameras.remove(camControls);
+			camControls = null;
+		}
+	}
+	#end
 
 	public var variables:Map<String, Dynamic> = new Map<String, Dynamic>();
 	public static function getVariables()
