@@ -5,6 +5,11 @@ import flixel.input.gamepad.FlxGamepadInputID;
 import flixel.input.gamepad.mappings.FlxGamepadMapping;
 import flixel.input.keyboard.FlxKey;
 
+#if mobile
+import mobile.flixel.input.FlxMobileInputID;
+import mobile.flixel.input.FlxMobileInputManager;
+#end
+
 class Controls
 {
 	//Keeping same use cases on stuff for it to be easier to understand/use
@@ -90,7 +95,7 @@ class Controls
 		var result:Bool = (FlxG.keys.anyJustPressed(keyboardBinds[key]) == true);
 		if(result) controllerMode = false;
 
-		return result || _myGamepadJustPressed(gamepadBinds[key]) == true;
+		return result || _myGamepadJustPressed(gamepadBinds[key]) == true #if mobile || _mobileCheck(key, JUST_PRESSED) #end;
 	}
 
 	public function pressed(key:String)
@@ -98,7 +103,7 @@ class Controls
 		var result:Bool = (FlxG.keys.anyPressed(keyboardBinds[key]) == true);
 		if(result) controllerMode = false;
 
-		return result || _myGamepadPressed(gamepadBinds[key]) == true;
+		return result || _myGamepadPressed(gamepadBinds[key]) == true #if mobile || _mobileCheck(key, PRESSED) #end;
 	}
 
 	public function justReleased(key:String)
@@ -106,8 +111,60 @@ class Controls
 		var result:Bool = (FlxG.keys.anyJustReleased(keyboardBinds[key]) == true);
 		if(result) controllerMode = false;
 
-		return result || _myGamepadJustReleased(gamepadBinds[key]) == true;
+		return result || _myGamepadJustReleased(gamepadBinds[key]) == true #if mobile || _mobileCheck(key, JUST_RELEASED) #end;
 	}
+
+	#if mobile
+	// Teclas de Controls -> botones del VirtualPad (solo menus; el PlayState usa su propio control)
+	static final mobileBinds:Map<String, Array<FlxMobileInputID>> = [
+		'ui_up' => [FlxMobileInputID.UP],
+		'ui_down' => [FlxMobileInputID.DOWN],
+		'ui_left' => [FlxMobileInputID.LEFT],
+		'ui_right' => [FlxMobileInputID.RIGHT],
+		'accept' => [FlxMobileInputID.A],
+		'back' => [FlxMobileInputID.B],
+		'note_up' => [FlxMobileInputID.noteUP],
+		'note_down' => [FlxMobileInputID.noteDOWN],
+		'note_left' => [FlxMobileInputID.noteLEFT],
+		'note_right' => [FlxMobileInputID.noteRIGHT]
+	];
+
+	// Devuelve el VirtualPad activo: el del substate mas profundo que tenga uno, o el del state
+	function _currentPad():FlxMobileInputManager
+	{
+		var st:flixel.FlxState = FlxG.state;
+		if (st == null) return null;
+
+		var pad:FlxMobileInputManager = null;
+		var sub:flixel.FlxSubState = st.subState;
+		while (sub != null)
+		{
+			if (Std.isOfType(sub, MusicBeatSubstate))
+			{
+				var p = cast(sub, MusicBeatSubstate).virtualPad;
+				if (p != null) pad = p;
+			}
+			sub = sub.subState;
+		}
+		if (pad != null) return pad;
+
+		if (Std.isOfType(st, MusicBeatState)) return cast(st, MusicBeatState).virtualPad;
+		return null;
+	}
+
+	function _mobileCheck(key:String, state:mobile.flixel.input.FlxMobileInputManager.ButtonsStates):Bool
+	{
+		var ids:Array<FlxMobileInputID> = mobileBinds.get(key);
+		if (ids == null) return false;
+
+		var pad:FlxMobileInputManager = _currentPad();
+		if (pad == null) return false;
+
+		for (id in ids)
+			if (pad.checkStatus(id, state)) return true;
+		return false;
+	}
+	#end
 
 	public var controllerMode:Bool = false;
 	private function _myGamepadJustPressed(keys:Array<FlxGamepadInputID>):Bool
