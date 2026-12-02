@@ -2,12 +2,52 @@ package backend;
 
 import flixel.FlxSubState;
 
+#if mobile
+import flixel.util.FlxDestroyUtil;
+import mobile.flixel.FlxVirtualPad;
+#end
+
 class MusicBeatSubstate extends FlxSubState
 {
 	public function new()
 	{
 		super();
 	}
+
+
+	#if mobile
+	public var virtualPad:FlxVirtualPad;
+	var camControls:FlxCamera;
+
+	public function addVirtualPad(DPad:FlxDPadMode, Action:FlxActionMode):Void
+	{
+		removeVirtualPad();
+		virtualPad = new FlxVirtualPad(DPad, Action);
+
+		if (camControls == null)
+		{
+			camControls = new FlxCamera();
+			camControls.bgColor.alpha = 0;
+			FlxG.cameras.add(camControls, false);
+		}
+		virtualPad.cameras = [camControls];
+		add(virtualPad);
+	}
+
+	public function removeVirtualPad():Void
+	{
+		if (virtualPad != null)
+		{
+			remove(virtualPad);
+			virtualPad = FlxDestroyUtil.destroy(virtualPad);
+		}
+		if (camControls != null)
+		{
+			FlxG.cameras.remove(camControls);
+			camControls = null;
+		}
+	}
+	#end
 
 	private var curSection:Int = 0;
 	private var stepsToDo:Int = 0;
