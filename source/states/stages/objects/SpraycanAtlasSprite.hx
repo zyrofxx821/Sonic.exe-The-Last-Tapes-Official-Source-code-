@@ -86,6 +86,4 @@ class SpraycanAtlasSprite extends FlxSpriteGroup
 		playingAnim = name;
 	}
 }
-```[span_0](start_span)[span_0](end_span)
 
-Avísame cuando estés listo para el **4/4** (`Tank.hx`).
