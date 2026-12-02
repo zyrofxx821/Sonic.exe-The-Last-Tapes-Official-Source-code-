@@ -21,6 +21,11 @@ jobs:
         with:
           haxe-version: 4.3.4
 
+      - name: Check LuaJIT Repository
+        run: |
+          git --version
+          git ls-remote https://github.com/mcagabe19-stuff/linc_luajit-rewriten.git
+
       - name: Install Libraries
         run: |
           haxelib install hmm --quiet
