@@ -102,6 +102,4 @@ class PsychFlxAnimate extends OriginalFlxAnimate
 		anim.play();
 	}
 }
-```[span_0](start_span)[span_0](end_span)
 
-Avísame cuando estés listo para el **3/4** (`SpraycanAtlasSprite.hx`).
