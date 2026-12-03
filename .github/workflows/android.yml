@@ -61,24 +61,16 @@ jobs:
       - name: Compile
         run: |
           haxelib run lime build android --no-compilation || true
-          find export -name "build.gradle" -exec python3 -c '
-import sys
-p = sys.argv[1]
-with open(p, "r", encoding="utf-8", errors="ignore") as f:
-    s = f.read()
-hook = """
-gradle.taskGraph.whenReady { graph ->
-    graph.allTasks.each { task ->
-        if (task.name.toLowerCase().contains("stripdebugdebugsymbols")) {
-            task.enabled = false
-        }
-    }
-}
-"""
-if "stripdebugdebugsymbols" not in s:
-    with open(p, "w", encoding="utf-8") as f:
-        f.write(s + "\n" + hook)
-' {} \;
+          python3 -c '
+          import glob
+          hook = "\ngradle.taskGraph.whenReady { graph -> graph.allTasks.each { task -> if (task.name.toLowerCase().contains(\"stripdebugdebugsymbols\")) { task.enabled = false } } }\n"
+          for p in glob.glob("export/**/build.gradle", recursive=True):
+              with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                  s = f.read()
+              if "stripdebugdebugsymbols" not in s:
+                  with open(p, "w", encoding="utf-8") as f:
+                      f.write(s + hook)
+          '
           haxelib run lime build android
 
       - name: Upload Artifact
