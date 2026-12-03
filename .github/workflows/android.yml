@@ -38,23 +38,48 @@ jobs:
       - name: Configure Android
         run: |
           java -version
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "ndk;25.2.9519653"
-          NDK_DIR="/usr/local/lib/android/sdk/ndk/25.2.9519653"
-          export ANDROID_NDK_ROOT="$NDK_DIR"
-          export ANDROID_NDK_HOME="$NDK_DIR"
-          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.gradle"
           echo "org.gradle.java.home=$JAVA_HOME" > "$HOME/.gradle/gradle.properties"
           echo "org.gradle.daemon=false" >> "$HOME/.gradle/gradle.properties"
+          SDKMANAGER_BIN=$(find "$ANDROID_HOME" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER_BIN" ]; then
+            yes | "$SDKMANAGER_BIN" --licenses >/dev/null || true
+            "$SDKMANAGER_BIN" --install "ndk;25.2.9519653" || true
+          fi
+          if [ -d "/usr/local/lib/android/sdk/ndk/25.2.9519653" ]; then
+            NDK_DIR="/usr/local/lib/android/sdk/ndk/25.2.9519653"
+          else
+            NDK_DIR="$ANDROID_NDK_LATEST_HOME"
+          fi
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
           haxelib run lime config ANDROID_NDK_ROOT "$NDK_DIR"
           haxelib run lime config JAVA_HOME "$JAVA_HOME"
           haxelib run lime config ANDROID_SETUP true
 
       - name: Compile
-        run: haxelib run lime build android
+        run: |
+          haxelib run lime build android --no-compilation || true
+          find export -name "build.gradle" -exec python3 -c '
+import sys
+p = sys.argv[1]
+with open(p, "r", encoding="utf-8", errors="ignore") as f:
+    s = f.read()
+hook = """
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.each { task ->
+        if (task.name.toLowerCase().contains("stripdebugdebugsymbols")) {
+            task.enabled = false
+        }
+    }
+}
+"""
+if "stripdebugdebugsymbols" not in s:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(s + "\n" + hook)
+' {} \;
+          haxelib run lime build android
 
       - name: Upload Artifact
         uses: actions/upload-artifact@main
