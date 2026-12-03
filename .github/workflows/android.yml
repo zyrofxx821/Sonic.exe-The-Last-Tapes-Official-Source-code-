@@ -38,11 +38,22 @@ jobs:
       - name: Configure Android
         run: |
           java -version
+          ls -la /usr/local/lib/android/sdk/ndk || true
+          NDK_SELECTED=""
+          for d in /usr/local/lib/android/sdk/ndk/*; do
+            if [ -d "$d/toolchains" ] && ls "$d/toolchains" | grep -q "arm-linux-androideabi"; then
+              NDK_SELECTED="$d"
+            fi
+          done
+          if [ -z "$NDK_SELECTED" ]; then
+            NDK_SELECTED="$ANDROID_NDK_LATEST_HOME"
+          fi
+          echo "Using NDK: $NDK_SELECTED"
           mkdir -p "$HOME/.gradle"
           echo "org.gradle.java.home=$JAVA_HOME" > "$HOME/.gradle/gradle.properties"
           echo "org.gradle.daemon=false" >> "$HOME/.gradle/gradle.properties"
           haxelib run lime config ANDROID_SDK $ANDROID_HOME
-          haxelib run lime config ANDROID_NDK_ROOT $ANDROID_NDK_LATEST_HOME
+          haxelib run lime config ANDROID_NDK_ROOT "$NDK_SELECTED"
           haxelib run lime config JAVA_HOME $JAVA_HOME
           haxelib run lime config ANDROID_SETUP true
 
@@ -55,4 +66,3 @@ jobs:
           name: Madness Incident 0201A Mobile
           path: export/release/android/bin/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
