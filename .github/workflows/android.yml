@@ -35,16 +35,50 @@ jobs:
           cd "$HXCPP_DIR/tools/hxcpp"
           haxe compile.hxml
 
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('hmm.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Configure Android
         run: |
           java -version
-          mkdir -p "$HOME/.gradle"
+          mkdir -p "$HOME/.gradle/init.d"
           echo "org.gradle.java.home=$JAVA_HOME" > "$HOME/.gradle/gradle.properties"
           echo "org.gradle.daemon=false" >> "$HOME/.gradle/gradle.properties"
+
+          cat > "$HOME/.gradle/init.d/fix.gradle" <<'EOF'
+          def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def rewrite = { repos ->
+            repos.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def u = repo.url.toString()
+                if (u.contains('jcenter.bintray.com') || u.contains('repo1.maven.org') || u.contains('repo.maven.apache.org')) {
+                  repo.url = MIRROR
+                }
+              }
+            }
+          }
+          allprojects { p ->
+            rewrite(p.buildscript.repositories)
+            rewrite(p.repositories)
+          }
+          gradle.taskGraph.whenReady { graph ->
+            graph.allTasks.each { t ->
+              if (t.name.toLowerCase().contains("stripdebugdebugsymbols")) { t.enabled = false }
+            }
+          }
+          EOF
+
           SDKMANAGER_BIN=$(find "$ANDROID_HOME" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
           if [ -n "$SDKMANAGER_BIN" ]; then
-            yes | "$SDKMANAGER_BIN" --licenses >/dev/null || true
-            "$SDKMANAGER_BIN" --install "ndk;25.2.9519653" || true
+            export JAVA_HOME_SDK="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+            yes | JAVA_HOME="$JAVA_HOME_SDK" "$SDKMANAGER_BIN" --licenses >/dev/null || true
+            JAVA_HOME="$JAVA_HOME_SDK" "$SDKMANAGER_BIN" --install "ndk;25.2.9519653" || true
           fi
           if [ -d "/usr/local/lib/android/sdk/ndk/25.2.9519653" ]; then
             NDK_DIR="/usr/local/lib/android/sdk/ndk/25.2.9519653"
@@ -60,17 +94,6 @@ jobs:
 
       - name: Compile
         run: |
-          haxelib run lime build android --no-compilation || true
-          python3 -c '
-          import glob
-          hook = "\ngradle.taskGraph.whenReady { graph -> graph.allTasks.each { task -> if (task.name.toLowerCase().contains(\"stripdebugdebugsymbols\")) { task.enabled = false } } }\n"
-          for p in glob.glob("export/**/build.gradle", recursive=True):
-              with open(p, "r", encoding="utf-8", errors="ignore") as f:
-                  s = f.read()
-              if "stripdebugdebugsymbols" not in s:
-                  with open(p, "w", encoding="utf-8") as f:
-                      f.write(s + hook)
-          '
           haxelib run lime build android
 
       - name: Upload Artifact
